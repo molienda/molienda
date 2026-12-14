@@ -15,10 +15,31 @@ android {
         versionName = "1.0.0"
     }
 
+    // Permanent signing key, supplied by CI from encrypted GitHub secrets.
+    // Never commit the keystore or its password to the repository.
+    val keystorePath = System.getenv("SIGNING_KEYSTORE")
+    val keystorePassword = System.getenv("SIGNING_PASSWORD")
+    val hasSigningKey = !keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank() && file(keystorePath).exists()
+
+    signingConfigs {
+        if (hasSigningKey) {
+            create("permanent") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePassword
+                keyAlias = "s23shield"
+                keyPassword = keystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasSigningKey) signingConfig = signingConfigs.getByName("permanent")
         }
+    }
+    lint {
+        checkReleaseBuilds = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

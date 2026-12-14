@@ -82,5 +82,6 @@ debugging, risky permissions) and block connections to known bad servers. Specif
 * For targeted threats (e.g. state-grade spyware), turn on Auto Blocker *Maximum restrictions*,
   keep the phone updated, reboot it regularly, and consider a professional forensic check
   (e.g. Amnesty's Mobile Verification Toolkit).
-* The CI build is signed with a throwaway debug key, so to install a newer build you may need
-  to uninstall the old one first.
+* Builds are signed with a permanent key stored in the repo's encrypted GitHub secrets
+  (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`). If those secrets are missing, CI falls back to a
+  throwaway debug key, and each new build must then be installed by uninstalling the old one first.
