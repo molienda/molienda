@@ -28,7 +28,10 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/s23shield.p12"
+            if ! echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/s23shield.p12"; then
+              echo "::error::KEYSTORE_BASE64 is not valid base64 - re-paste the whole line from the secrets file."
+              exit 1
+            fi
             echo "SIGNING_KEYSTORE=$RUNNER_TEMP/s23shield.p12" >> "$GITHUB_ENV"
             echo "Permanent signing key found."
           else
@@ -49,10 +52,15 @@ jobs:
             done
             exit 1
           fi
+          if [ ! -f "$OUT" ]; then
+            echo "::error::Signed APK not produced. Is the KEYSTORE_PASSWORD secret set? Found: $(ls app/build/outputs/apk/*/ | tr '\n' ' ')"
+            exit 1
+          fi
           cp "$OUT" S23Shield.apk
           rm -f "$SIGNING_KEYSTORE"
-          FP=$(keytool -printcert -jarfile S23Shield.apk | grep -m1 'SHA256:' | awk '{print $2}')
-          echo "::notice::APK signing certificate SHA-256: $FP"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          FP=$("$APKSIGNER" verify --print-certs S23Shield.apk 2>/dev/null | grep -m1 'SHA-256 digest' | awk -F': ' '{print $2}' || true)
+          echo "::notice::APK signing certificate SHA-256: ${FP:-unknown}"
 
       - uses: actions/upload-artifact@v4
         with:
