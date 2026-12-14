@@ -51,6 +51,8 @@ jobs:
           fi
           cp "$OUT" S23Shield.apk
           rm -f "$SIGNING_KEYSTORE"
+          FP=$(keytool -printcert -jarfile S23Shield.apk | grep -m1 'SHA256:' | awk '{print $2}')
+          echo "::notice::APK signing certificate SHA-256: $FP"
 
       - uses: actions/upload-artifact@v4
         with:
