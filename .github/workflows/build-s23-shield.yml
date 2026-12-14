@@ -1,0 +1,41 @@
+name: Build S23 Shield APK
+
+on:
+  push:
+    paths:
+      - "s23-shield/**"
+      - ".github/workflows/build-s23-shield.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: s23-shield
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          if ! ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log; then
+            grep -E '^e: |error:|What went wrong|AAPT|Could not' -A2 build.log | head -80 | while IFS= read -r l; do
+              [ -n "$l" ] && echo "::error::$l"
+            done
+            exit 1
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk S23Shield.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: S23Shield-apk
+          path: s23-shield/S23Shield.apk

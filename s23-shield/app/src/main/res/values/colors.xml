@@ -1,0 +1,11 @@
+<resources>
+    <color name="brand">#0B5CAD</color>
+    <color name="brand_dark">#08457F</color>
+    <color name="sev_critical">#C92A2A</color>
+    <color name="sev_high">#E8590C</color>
+    <color name="sev_medium">#E0A100</color>
+    <color name="sev_low">#1971C2</color>
+    <color name="sev_info">#868E96</color>
+    <color name="sev_ok">#2F9E44</color>
+    <color name="launcher_bg">#0B5CAD</color>
+</resources>
