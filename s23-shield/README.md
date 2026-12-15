@@ -20,7 +20,8 @@ connecting to a server) and blocks connections to:
 * A **high-priority alert** fires when an app tries to reach a spyware/malware server.
 * **Per-app firewall**: cut any app off from the internet.
 * **Activity log**: see which app connects where, in real time; tap to block/allow a domain.
-* Supports Android **Always-on VPN** + **Block connections without VPN**.
+* Supports Android **Always-on VPN** (restarts after reboot). Keep **Block connections without VPN**
+  OFF: S23 Shield only routes DNS, so that setting would block all internet. The app warns you if it's on.
 
 ### 2. Security Scan (finds ways in)
 Checks the phone for the weaknesses attackers actually use, gives a score out of 100 and a
@@ -55,7 +56,7 @@ Secure Folder, Play Protect, Find My Mobile, etc.
    *If **Auto Blocker** is on, temporarily turn it off (Settings › Security and privacy ›
    Auto Blocker) to install, then turn it back on.*
 3. Open S23 Shield → **Turn shield on** → accept the VPN request → allow notifications.
-4. Tap **Make shield always-on** and enable *Always-on VPN* and *Block connections without VPN*.
+4. Tap **Make shield always-on** and enable *Always-on VPN*. Leave *Block connections without VPN* **OFF**.
 5. Open the **Scan** tab and fix everything red/orange from the top.
 
 ## Build it yourself
@@ -76,6 +77,8 @@ debugging, risky permissions) and block connections to known bad servers. Specif
 * Filtering works at the domain level. Malware that connects to a raw IP address, or apps that
   use their own encrypted DNS (e.g. Chrome "Secure DNS"), bypass the DNS filter. Per-app blocking
   is likewise DNS-based.
+* If S23 Shield's DNS provider (Quad9) is unreachable on your network, lookups automatically
+  fall back to your operator's / router's DNS so you stay online.
 * Only one VPN can be active at a time; using another VPN turns the shield off.
 * If Private DNS is set to a specific hostname, it bypasses the shield's filtering.
 * It cannot remove malware by itself — it tells you exactly what to uninstall/revoke.

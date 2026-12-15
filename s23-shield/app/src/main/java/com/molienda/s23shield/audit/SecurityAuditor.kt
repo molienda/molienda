@@ -72,7 +72,11 @@ class SecurityAuditor(private val ctx: Context) {
 
     // ------------------------------------------------------------------
 
-    private fun shield() = if (ShieldVpnService.running)
+    private fun shield() = if (ShieldVpnService.running && com.molienda.s23shield.Prefs.lockdownDetected(ctx))
+        Finding("shield", Severity.HIGH, "\"Block connections without VPN\" is on",
+            "It blocks your internet while S23 Shield runs. Open VPN settings, tap the gear next to S23 Shield and turn it OFF (keep Always-on VPN ON).",
+            Intent(Settings.ACTION_VPN_SETTINGS), "Open VPN settings")
+    else if (ShieldVpnService.running)
         Finding("shield", Severity.OK, "Connection shield is on", "Suspicious and malicious connections are being blocked.")
     else
         Finding("shield", Severity.HIGH, "Connection shield is off",

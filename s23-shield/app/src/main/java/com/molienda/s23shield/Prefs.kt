@@ -47,6 +47,10 @@ object Prefs {
     fun shieldWanted(c: Context) = sp(c).getBoolean("shield_wanted", false)
     fun setShieldWanted(c: Context, v: Boolean) = sp(c).edit().putBoolean("shield_wanted", v).apply()
 
+    // "Block connections without VPN" (lockdown) breaks a DNS-only VPN: remember if seen.
+    fun lockdownDetected(c: Context) = sp(c).getBoolean("lockdown", false)
+    fun setLockdownDetected(c: Context, v: Boolean) = sp(c).edit().putBoolean("lockdown", v).apply()
+
     // ---- Audit memory ----
     fun lastScore(c: Context): Int = sp(c).getInt("last_score", -1)
     fun lastScanTime(c: Context): Long = sp(c).getLong("last_scan", 0L)

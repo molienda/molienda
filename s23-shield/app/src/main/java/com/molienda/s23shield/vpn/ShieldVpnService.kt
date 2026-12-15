@@ -34,6 +34,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -153,6 +154,8 @@ class ShieldVpnService : VpnService() {
                 return
             }
             if (gen != generation) { fd.close(); return }
+            Prefs.setLockdownDetected(this, false)   // re-check (and re-warn) on every start
+            checkLockdown()
             tun = fd
             val input = FileInputStream(fd.fileDescriptor)
             output = FileOutputStream(fd.fileDescriptor)
@@ -163,7 +166,11 @@ class ShieldVpnService : VpnService() {
             }
             while (running && gen == generation) {
                 try {
-                    if (Os.poll(arrayOf(pfd), 1000) == 0) continue
+                    if (Os.poll(arrayOf(pfd), 1000) == 0) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastLockdownCheck > 10_000) checkLockdown()
+                        continue
+                    }
                 } catch (e: ErrnoException) {
                     if (e.errno == OsConstants.EINTR) continue else throw e
                 }
@@ -221,24 +228,65 @@ class ShieldVpnService : VpnService() {
         pool?.execute { forward(q, uid, label, pkg, qt) }
     }
 
+    // ---------- Upstream DNS selection (never leave the phone without DNS) ----------
+
+    @Volatile private var preferred: InetAddress? = null
+    @Volatile private var preferredSince = 0L
+    @Volatile private var sysDns: List<InetAddress> = emptyList()
+    @Volatile private var sysDnsTime = 0L
+
+    /** DNS servers of the real network (mobile operator / Wi-Fi router). */
+    private fun systemDns(): List<InetAddress> {
+        val now = System.currentTimeMillis()
+        if (now - sysDnsTime < 10_000) return sysDns
+        val list = try {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            // This app is excluded from its own VPN, so its active network is the real one.
+            val net = cm.activeNetwork
+            cm.getLinkProperties(net)?.dnsServers.orEmpty()
+                .filterNot { it.hostAddress == DNS_ADDR }
+                .sortedBy { if (it is Inet4Address) 0 else 1 }
+        } catch (_: Exception) { emptyList() }
+        sysDns = list
+        sysDnsTime = now
+        return list
+    }
+
+    /** Order: last server that worked, Quad9, the network's own DNS, Quad9 backup. */
+    private fun upstreams(): List<InetAddress> {
+        val now = System.currentTimeMillis()
+        if (now - preferredSince > 5 * 60_000L) preferred = null   // retry Quad9 every 5 min
+        val configured = Prefs.upstreamDns(this).mapNotNull {
+            try { InetAddress.getByName(it) } catch (_: Exception) { null }
+        }
+        val out = LinkedHashSet<InetAddress>()
+        preferred?.let { out.add(it) }
+        configured.firstOrNull()?.let { out.add(it) }
+        out.addAll(systemDns())
+        out.addAll(configured.drop(1))
+        return out.toList()
+    }
+
     private fun forward(q: Packets.DnsQuery, uid: Int, label: String, pkg: String?, qt: String) {
-        for (server in Prefs.upstreamDns(this)) {
+        for (server in upstreams()) {
             try {
                 DatagramSocket().use { s ->
                     protect(s)
-                    s.soTimeout = 4000
-                    s.send(DatagramPacket(q.dns, q.dns.size, InetAddress.getByName(server), 53))
+                    s.soTimeout = 2000
+                    s.send(DatagramPacket(q.dns, q.dns.size, server, 53))
                     val rb = ByteArray(4096)
                     val rp = DatagramPacket(rb, rb.size)
                     s.receive(rp)
                     write(Packets.udpReply(q, rb.copyOf(rp.length)))
                 }
+                if (preferred != server) { preferred = server; preferredSince = System.currentTimeMillis() }
                 // Quad9 answers NXDOMAIN for domains it knows are malicious.
                 ConnectionLog.add(LogEntry(System.currentTimeMillis(), uid, label, pkg, q.name, qt, Verdict.ALLOWED, null))
                 refreshNotification()
                 return
             } catch (_: IOException) {
-                // try next upstream
+                if (preferred == server) preferred = null
+                sysDnsTime = 0L   // network may have changed: refresh its DNS servers
             }
         }
         ConnectionLog.add(LogEntry(System.currentTimeMillis(), uid, label, pkg, q.name, qt, Verdict.FAILED, "DNS server unreachable"))
@@ -249,6 +297,30 @@ class ShieldVpnService : VpnService() {
         try {
             synchronized(out) { out.write(packet) }
         } catch (_: IOException) {
+        }
+    }
+
+    /**
+     * "Block connections without VPN" makes Android drop all traffic that does not go through
+     * the VPN. S23 Shield only routes DNS, so that setting would cut off the internet.
+     */
+    @Volatile private var lastLockdownCheck = 0L
+
+    private fun checkLockdown() {
+        lastLockdownCheck = System.currentTimeMillis()
+        val lockdown = try { isLockdownEnabled } catch (_: Exception) { false }
+        val was = Prefs.lockdownDetected(this)
+        if (lockdown != was) {
+            Prefs.setLockdownDetected(this, lockdown)
+            notifyState(running)   // refresh the dashboard
+        }
+        if (lockdown && !was) {
+            Notifier.alert(
+                this, "lockdown",
+                "Turn off \"Block connections without VPN\"",
+                "That setting blocks your internet while S23 Shield is on. Tap here, then tap the gear next to S23 Shield and turn it OFF. Keep Always-on VPN ON.",
+                action = Intent(Settings.ACTION_VPN_SETTINGS)
+            )
         }
     }
 

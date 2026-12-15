@@ -73,7 +73,7 @@ class DashboardFragment : Fragment() {
         v.findViewById<MaterialButton>(R.id.btn_always_on).setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Keep the shield on all the time")
-                .setMessage("In the next screen tap the ⚙ gear next to \"S23 Shield\", then turn on:\n\n• Always-on VPN — restarts the shield after reboots\n• Block connections without VPN — nothing can connect if the shield stops")
+                .setMessage("In the next screen tap the ⚙ gear next to \"S23 Shield\", then:\n\n• Always-on VPN: turn ON (restarts the shield after reboots)\n• Block connections without VPN: leave OFF. With S23 Shield it would block all your internet.")
                 .setPositiveButton("Open VPN settings") { _, _ -> requireContext().openSafely(Intent(Settings.ACTION_VPN_SETTINGS)) }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -115,6 +115,13 @@ class DashboardFragment : Fragment() {
     private fun renderShield() {
         val on = ShieldVpnService.running
         val ctx = requireContext()
+        if (on && Prefs.lockdownDetected(ctx)) {
+            statusIcon.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.sev_high))
+            statusTitle.text = "Action needed"
+            statusText.text = "\"Block connections without VPN\" is ON and blocks your internet. Tap \"Make shield always-on\" below, then turn that setting OFF (keep Always-on VPN ON)."
+            btnShield.text = "Turn shield off"
+            return
+        }
         val color = ContextCompat.getColor(ctx, if (on) R.color.sev_ok else R.color.sev_critical)
         statusIcon.imageTintList = ColorStateList.valueOf(color)
         statusTitle.text = if (on) "You're protected" else "Shield is off"
@@ -225,7 +232,7 @@ class DashboardFragment : Fragment() {
     companion object {
         private val HARDENING = """
             1. Auto Blocker: Settings › Security and privacy › Auto Blocker › On, and turn on Maximum restrictions. Blocks sideloaded apps, malicious USB commands and zero-click image exploits in messages.
-            2. Keep the shield always on (button below).
+            2. Keep the shield always on (button below): Always-on VPN ON, but "Block connections without VPN" OFF.
             3. Updates: Settings › Software update — install every monthly security patch. Also update Google Play system updates.
             4. Google Play Protect: Play Store › profile › Play Protect › Scan.
             5. Lock: use a 6+ digit PIN, and turn on Theft protection / Identity check in Security and privacy.
