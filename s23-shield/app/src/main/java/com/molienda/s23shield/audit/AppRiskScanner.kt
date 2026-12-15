@@ -38,6 +38,7 @@ class AppRiskScanner(private val ctx: Context) {
         "com.sec.android.app.samsungapps",     // Galaxy Store
         "com.google.android.feedback",
         "com.samsung.android.app.omcagent",    // Samsung carrier/OMC preloads
+        "com.facebook.system",                 // Meta App Installer, preloaded by Samsung
     )
 
     private val accessibilityPkgs: Set<String> by lazy { enabledComponentPkgs(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) }

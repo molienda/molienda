@@ -256,8 +256,14 @@ class SecurityAuditor(private val ctx: Context) {
             .map { r ->
                 val sev = if (r.score >= 100) Severity.CRITICAL else if (r.level == RiskLevel.HIGH) Severity.HIGH else Severity.LOW
                 Finding("app:${r.packageName}", sev,
-                    if (r.score >= 100) "${r.label} is known stalkerware" else "${r.label} looks risky",
-                    r.reasons.joinToString("\n• ", prefix = "• ") + "\n\nIf you don't recognise or need it, uninstall it.",
+                    when {
+                        r.score >= 100 -> "${r.label} is known stalkerware"
+                        sev == Severity.HIGH -> "${r.label} looks risky"
+                        else -> "${r.label} has sensitive permissions"
+                    },
+                    r.reasons.joinToString("\n• ", prefix = "• ") + if (sev == Severity.LOW)
+                        "\n\nNormal for many popular apps. Tap Review app › Permissions to remove any it doesn't need."
+                    else "\n\nIf you don't recognise or need it, uninstall it.",
                     appDetails(r.packageName), "Review app")
             }
 }
