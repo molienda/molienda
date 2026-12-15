@@ -11,8 +11,8 @@ android {
         applicationId = "com.molienda.s23shield"
         minSdk = 29          // Android 10+ (Galaxy S23 Ultra ships with Android 13)
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     // Permanent signing key, supplied by CI from encrypted GitHub secrets.

@@ -84,14 +84,22 @@ class ShieldVpnService : VpnService() {
     private var lastNotifUpdate = 0L
     private var packageReceiver: BroadcastReceiver? = null
     private var wifiCallback: ConnectivityManager.NetworkCallback? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Bumped on every start/stop so a finishing old worker can never stop a newer one. */
+    @Volatile private var generation = 0
+    private var lastStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (intent?.action == ACTION_STOP) {
             shutdown()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+        // Started by the user or by Android's Always-on VPN.
+        Prefs.setShieldWanted(this, true)
         goForeground()
         if (worker == null) startShield()
         return START_STICKY
@@ -108,7 +116,8 @@ class ShieldVpnService : VpnService() {
 
     private fun startShield() {
         pool = Executors.newFixedThreadPool(16)
-        val t = Thread({ runLoop() }, "shield-tun")
+        val gen = ++generation
+        val t = Thread({ runLoop(gen) }, "shield-tun")
         worker = t
         running = true
         notifyState(true)
@@ -135,7 +144,7 @@ class ShieldVpnService : VpnService() {
         return b.establish()
     }
 
-    private fun runLoop() {
+    private fun runLoop(gen: Int) {
         try {
             BlocklistManager.ensureLoaded(this)
             val fd = establish()
@@ -143,6 +152,7 @@ class ShieldVpnService : VpnService() {
                 Log.w(TAG, "VPN permission not granted")
                 return
             }
+            if (gen != generation) { fd.close(); return }
             tun = fd
             val input = FileInputStream(fd.fileDescriptor)
             output = FileOutputStream(fd.fileDescriptor)
@@ -151,7 +161,7 @@ class ShieldVpnService : VpnService() {
                 this.fd = fd.fileDescriptor
                 events = OsConstants.POLLIN.toShort()
             }
-            while (running) {
+            while (running && gen == generation) {
                 try {
                     if (Os.poll(arrayOf(pfd), 1000) == 0) continue
                 } catch (e: ErrnoException) {
@@ -166,11 +176,16 @@ class ShieldVpnService : VpnService() {
                 handle(q)
             }
         } catch (e: Exception) {
-            if (running) Log.e(TAG, "Shield loop stopped", e)
+            if (running && gen == generation) Log.e(TAG, "Shield loop stopped", e)
         } finally {
-            if (running) {
-                // Unexpected stop: clean up so the user sees the real state.
-                android.os.Handler(mainLooper).post { shutdown(); stopSelf() }
+            if (running && gen == generation) {
+                // This worker died unexpectedly: clean up so the user sees the real state.
+                main.post {
+                    if (gen == generation) {
+                        shutdown()
+                        stopSelfResult(lastStartId)
+                    }
+                }
             }
         }
     }
@@ -330,6 +345,7 @@ class ShieldVpnService : VpnService() {
 
     private fun shutdown() {
         if (!running && worker == null) return
+        generation++
         running = false
         unregisterMonitors()
         try { tun?.close() } catch (_: IOException) {}
@@ -343,15 +359,20 @@ class ShieldVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        // Another VPN took over or the user revoked permission.
-        Prefs.setShieldWanted(this, false)
+        // Android revoked the VPN: another VPN took over, the user disconnected it, or
+        // Always-on settings changed (Android then restarts us within a moment).
         shutdown()
-        Notifier.alert(
-            this, "revoked", "Shield turned off",
-            "The connection shield was stopped (another VPN may have started). Open S23 Shield to turn it back on."
-        )
-        stopSelf()
-        super.onRevoke()
+        val revokedStartId = lastStartId
+        main.postDelayed({
+            if (!running && lastStartId == revokedStartId) {
+                Prefs.setShieldWanted(this, false)
+                Notifier.alert(
+                    this, "revoked", "Shield turned off",
+                    "The connection shield was stopped (another VPN may have started). Open S23 Shield to turn it back on."
+                )
+                stopSelfResult(revokedStartId)
+            }
+        }, 4000)
     }
 
     override fun onDestroy() {
