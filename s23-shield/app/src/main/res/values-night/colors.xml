@@ -1,0 +1,5 @@
+<resources>
+    <color name="chart_series">#338CED</color>
+    <color name="chart_text">#9C9C9C</color>
+    <color name="chart_axis">#383838</color>
+</resources>

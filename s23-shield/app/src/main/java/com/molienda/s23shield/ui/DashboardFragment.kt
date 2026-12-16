@@ -67,6 +67,7 @@ class DashboardFragment : Fragment() {
         btnUpdate = v.findViewById(R.id.btn_update)
 
         btnShield.setOnClickListener { toggleShield() }
+        stats.setOnClickListener { (activity as? MainActivity)?.selectTab(4) }
         v.findViewById<MaterialButton>(R.id.btn_scan).setOnClickListener { (activity as? MainActivity)?.selectTab(1) }
         btnUpdate.setOnClickListener { updateLists() }
         v.findViewById<MaterialButton>(R.id.btn_custom).setOnClickListener { editRules() }
@@ -134,7 +135,7 @@ class DashboardFragment : Fragment() {
 
     private fun renderStats() {
         stats.text = "This session: ${ConnectionLog.checked.get()} checked · ${ConnectionLog.blocked.get()} blocked\n" +
-            "All time blocked: ${Prefs.totalBlocked(requireContext())}"
+            "All time blocked: ${Prefs.totalBlocked(requireContext())} · tap to see details"
     }
 
     private fun renderScore() {

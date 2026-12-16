@@ -8,4 +8,8 @@
     <color name="sev_info">#868E96</color>
     <color name="sev_ok">#2F9E44</color>
     <color name="launcher_bg">#0B5CAD</color>
+    <!-- Chart tokens (validated default palette, slot 1; text inks for labels) -->
+    <color name="chart_series">#257DE0</color>
+    <color name="chart_text">#666666</color>
+    <color name="chart_axis">#D9D9D9</color>
 </resources>

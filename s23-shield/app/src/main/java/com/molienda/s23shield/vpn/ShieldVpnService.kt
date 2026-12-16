@@ -217,7 +217,9 @@ class ShieldVpnService : VpnService() {
             write(Packets.udpReply(q, Packets.blockedAnswer(q)))
             val verdict = if (appBlocked) Verdict.BLOCKED_APP else Verdict.BLOCKED_THREAT
             val reason = if (appBlocked) "App blocked by your firewall" else "Listed in ${BlocklistManager.sourceName(listId)}"
-            ConnectionLog.add(LogEntry(System.currentTimeMillis(), uid, label, pkg, q.name, qt, verdict, reason))
+            val now = System.currentTimeMillis()
+            ConnectionLog.add(LogEntry(now, uid, label, pkg, q.name, qt, verdict, reason))
+            BlockHistory.record(this, BlockedEvent(now, uid, label, pkg, q.name, qt, listId, appBlocked))
             Prefs.addBlocked(this, 1)
             if (listId != null && (BlocklistManager.isHighThreat(listId) || listId == BlocklistManager.CUSTOM)) {
                 maybeAlert(q.name, label, listId)
@@ -333,7 +335,7 @@ class ShieldVpnService : VpnService() {
             this, "threat:$domain",
             "Blocked suspicious connection",
             "$app tried to reach $domain (${BlocklistManager.sourceName(listId)}). The connection was stopped.",
-            tab = 3
+            tab = 4
         )
     }
 
